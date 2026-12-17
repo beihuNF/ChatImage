@@ -109,8 +109,7 @@ public class FileImageHandler {
                         for (int i = 0; i < frames.length; i++) {
                             NativeImage nativeImage = convertToNativeImage(frames[i]);
                             Identifier id = createUniqueIdentifier();
-                            Minecraft.getInstance().getTextureManager()
-                                    .register(id, new NativeImageBackedTexture(nativeImage));
+                            NativeImageBackedTexture.register(id, new NativeImageBackedTexture(nativeImage));
                             ChatImageFrame<Identifier> frame = createFrame(
                                     id, nativeImage.getWidth(), nativeImage.getHeight());
                             if (i == 0) {
@@ -151,8 +150,7 @@ public class FileImageHandler {
                     nativeImage = convertToNativeImage(bufferedImage);
                 }
                 Identifier id = createUniqueIdentifier();
-                Minecraft.getInstance().getTextureManager()
-                        .register(id, new NativeImageBackedTexture(nativeImage));
+                NativeImageBackedTexture.register(id, new NativeImageBackedTexture(nativeImage));
                 ChatImageFrame<Identifier> frame = createFrame(
                         id, nativeImage.getWidth(), nativeImage.getHeight());
                 ClientStorage.AddImage(url, frame);

@@ -51,7 +51,9 @@
 // END IF
     "fabric-lifecycle-events-v1": "*",
     "fabric-networking-api-v1": "*",
-// IF >= fabric-26.2
+// IF >= fabric-26.4
+//    "fabricloader": ">=0.20.1",
+// ELSE IF >= fabric-26.2
 //    "fabricloader": ">=0.19.3",
 // ELSE IF >= fabric-26.1
 //    "fabricloader": ">=0.18.4",
@@ -115,6 +117,9 @@
 // ELSE IF fabric-26.3
 //    "fabric-command-api-v2": "*",
 //    "minecraft": ["26.3"]
+// ELSE IF fabric-26.4
+//    "fabric-command-api-v2": "*",
+//    "minecraft": ["26.4", "26.4.1"]
 // END IF
   }
 }

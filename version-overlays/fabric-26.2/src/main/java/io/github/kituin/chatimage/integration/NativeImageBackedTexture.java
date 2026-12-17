@@ -107,6 +107,10 @@ public class NativeImageBackedTexture extends AbstractTexture implements Dumpabl
         super.close();
     }
 
+    public static void register(Identifier id, NativeImageBackedTexture texture) {
+        Minecraft.getInstance().getTextureManager().register(id, texture);
+    }
+
     public void dumpContents(Identifier id, Path path) throws IOException {
         if (this.image != null) {
             String string = id.toDebugFileName() + ".png";
