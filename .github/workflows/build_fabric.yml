@@ -117,16 +117,29 @@ jobs:
           tag="v${mod_version}"
           title="ChatImage ${mod_version}"
 
+          cat <<EOF > release-notes.md
+          ## 游戏版本兼容
+
+          • ChatImage-${mod_version}+1.21.11+fabric.jar — Minecraft 1.21.11 (Fabric)
+          • ChatImage-${mod_version}+26.1+fabric.jar — Minecraft 26.1、26.1.1、26.1.2 (Fabric)
+          • ChatImage-${mod_version}+26.2+fabric.jar — Minecraft 26.2 (Fabric)
+          • ChatImage-${mod_version}+26.3+fabric.jar — Minecraft 26.3 (Fabric)
+          • ChatImage-${mod_version}+26.4+fabric.jar — Minecraft 26.4、26.4.1 (Fabric)
+          • ChatImage-${mod_version}+1.7.10+forge.jar — Minecraft 1.7.10 (Forge)
+
+          请根据游戏版本和加载器选择对应的 Jar。
+          EOF
+
           if gh release view "$tag" >/dev/null 2>&1; then
             gh api --method PATCH \
               "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" \
               -f sha="$GITHUB_SHA" \
               -F force=true >/dev/null
             gh release upload "$tag" release-assets/*.jar --clobber
-            gh release edit "$tag" --title "$title"
+            gh release edit "$tag" --title "$title" --notes-file release-notes.md
           else
             gh release create "$tag" release-assets/*.jar \
               --target "$GITHUB_SHA" \
               --title "$title" \
-              --generate-notes
+              --notes-file release-notes.md
           fi

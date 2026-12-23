@@ -1,0 +1,33 @@
+name: 同步 Issue 模板
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/build_fabric.yml'
+      - 'fabric/*/support_version.txt'
+      - '.github/scripts/sync_issue_templates.py'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Sync mc-version dropdown options
+        run: python3 .github/scripts/sync_issue_templates.py
+
+      - name: Commit updated templates
+        run: |
+          if [ -n "$(git status --porcelain .github/ISSUE_TEMPLATE)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/ISSUE_TEMPLATE
+            git commit -m "chore: sync issue template mc versions"
+            git push
+          fi

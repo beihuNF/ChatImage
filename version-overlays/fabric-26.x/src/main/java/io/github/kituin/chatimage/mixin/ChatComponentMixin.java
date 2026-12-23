@@ -102,13 +102,24 @@ public class ChatComponentMixin {
         net.minecraft.network.chat.MutableComponent originText = text.copy();
         originText.getSiblings().clear();
         net.minecraft.network.chat.Style style = text.getStyle();
+        // 跳过本地文件点击事件（例如 F2 截图提示），避免误识别为图片链接并破坏点击打开功能
+        if (style.getClickEvent() != null &&
+                style.getClickEvent().action() == net.minecraft.network.chat.ClickEvent.Action.OPEN_FILE) {
+            return originText;
+        }
         if (chatImage$getContents(text) instanceof net.minecraft.network.chat.contents.PlainTextContents) {
             checkedText = chatImage$getText((net.minecraft.network.chat.contents.PlainTextContents) chatImage$getContents(text));
         } else if (chatImage$getContents(text) instanceof net.minecraft.network.chat.contents.TranslatableContents) {
             net.minecraft.network.chat.contents.TranslatableContents ttc = (net.minecraft.network.chat.contents.TranslatableContents) chatImage$getContents(text);
             key = ttc.getKey();
             Object[] args = ttc.getArgs();
+            if ("screenshot.success".equals(key)) {
+                return originText;
+            }
             if (ChatImageCodeTool.checkKey(key)) {
+                if (args.length < 2 || !(args[0] instanceof net.minecraft.network.chat.MutableComponent)) {
+                    return originText;
+                }
                 player = (net.minecraft.network.chat.MutableComponent) args[0];
 // IF >= fabric-1.16.5
                 isSelf = chatImage$getContents(player).toString().equals(chatImage$getContents(minecraft.player.getName()).toString());
@@ -117,18 +128,33 @@ public class ChatComponentMixin {
 // END IF
                 if (args[1] instanceof String) {
                     checkedText = (String) args[1];
-                } else {
+                } else if (args[1] instanceof net.minecraft.network.chat.MutableComponent) {
                     net.minecraft.network.chat.MutableComponent contents = (net.minecraft.network.chat.MutableComponent) args[1];
                     if (chatImage$getContents(contents) instanceof net.minecraft.network.chat.contents.PlainTextContents) {
                         checkedText = chatImage$getText((net.minecraft.network.chat.contents.PlainTextContents) chatImage$getContents(contents));
                     } else {
                         checkedText = chatImage$getContents(contents).toString();
                     }
+                } else {
+                    return originText;
                 }
             } else {
-                List<net.minecraft.network.chat.Component> argTexts = Lists.newArrayList();
+                List<Object> argTexts = Lists.newArrayList();
+                boolean changed = false;
                 for (Object arg : args) {
-                    argTexts.add(this.chatimage$replaceMessage((net.minecraft.network.chat.Component) arg));
+                    if (arg instanceof net.minecraft.network.chat.Component) {
+                        net.minecraft.network.chat.Component originalArg = (net.minecraft.network.chat.Component) arg;
+                        net.minecraft.network.chat.Component replacedArg = this.chatimage$replaceMessage(originalArg);
+                        if (!Objects.equals(replacedArg, originalArg)) {
+                            changed = true;
+                        }
+                        argTexts.add(replacedArg);
+                    } else {
+                        argTexts.add(arg);
+                    }
+                }
+                if (!changed) {
+                    return originText;
                 }
 // IF >= fabric-1.19.4 || >= neoforge-1.20.2
                 String fallback = ttc.getFallback();
@@ -139,7 +165,7 @@ public class ChatComponentMixin {
                 return createTranslatableComponent(key, argTexts.toArray()).setStyle(style);
             }
         } else {
-            checkedText = chatImage$getContents(text).toString();
+            return originText;
         }
 
         // 尝试解析CQ码

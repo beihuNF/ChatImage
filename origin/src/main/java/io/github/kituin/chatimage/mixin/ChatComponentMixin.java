@@ -102,13 +102,29 @@ public class #kituin$ChatComponentMixinClass# {
         #MutableComponent# originText = text.copy();
         originText.getSiblings().clear();
         #Style# style = text.getStyle();
+        // 跳过本地文件点击事件（例如 F2 截图提示），避免误识别为图片链接并破坏点击打开功能
+        if (style.getClickEvent() != null &&
+// IF >= neoforge-1.21.5
+//                style.getClickEvent().action() == #ClickEvent#.Action.OPEN_FILE
+// ELSE
+//                style.getClickEvent().getAction() == #ClickEvent#.Action.OPEN_FILE
+// END IF
+        ) {
+            return originText;
+        }
         if (chatImage$getContents(text) instanceof #PlainTextContents#) {
             checkedText = chatImage$getText((#PlainTextContents#) chatImage$getContents(text));
         } else if (chatImage$getContents(text) instanceof #TranslatableContents#) {
             #TranslatableContents# ttc = (#TranslatableContents#) chatImage$getContents(text);
             key = ttc.getKey();
             Object[] args = ttc.getArgs();
+            if ("screenshot.success".equals(key)) {
+                return originText;
+            }
             if (ChatImageCodeTool.checkKey(key)) {
+                if (args.length < 2 || !(args[0] instanceof #MutableComponent#)) {
+                    return originText;
+                }
                 player = (#MutableComponent#) args[0];
 // IF >= fabric-1.16.5
 //                isSelf = chatImage$getContents(player).toString().equals(chatImage$getContents(client.player.getName()).toString());
@@ -117,18 +133,33 @@ public class #kituin$ChatComponentMixinClass# {
 // END IF
                 if (args[1] instanceof String) {
                     checkedText = (String) args[1];
-                } else {
+                } else if (args[1] instanceof #MutableComponent#) {
                     #MutableComponent# contents = (#MutableComponent#) args[1];
                     if (chatImage$getContents(contents) instanceof #PlainTextContents#) {
                         checkedText = chatImage$getText((#PlainTextContents#) chatImage$getContents(contents));
                     } else {
                         checkedText = chatImage$getContents(contents).toString();
                     }
+                } else {
+                    return originText;
                 }
             } else {
-                List<#Component#> argTexts = Lists.newArrayList();
+                List<Object> argTexts = Lists.newArrayList();
+                boolean changed = false;
                 for (Object arg : args) {
-                    argTexts.add(this.chatimage$replaceMessage((#Component#) arg));
+                    if (arg instanceof #Component#) {
+                        #Component# originalArg = (#Component#) arg;
+                        #Component# replacedArg = this.chatimage$replaceMessage(originalArg);
+                        if (!Objects.equals(replacedArg, originalArg)) {
+                            changed = true;
+                        }
+                        argTexts.add(replacedArg);
+                    } else {
+                        argTexts.add(arg);
+                    }
+                }
+                if (!changed) {
+                    return originText;
                 }
 // IF >= fabric-1.19.4 || >= neoforge-1.20.2
 //                String fallback = ttc.getFallback();
@@ -139,7 +170,7 @@ public class #kituin$ChatComponentMixinClass# {
                 return createTranslatableComponent(key, argTexts.toArray()).setStyle(style);
             }
         } else {
-            checkedText = chatImage$getContents(text).toString();
+            return originText;
         }
 
         // 尝试解析CQ码

@@ -1,6 +1,7 @@
 package io.github.kituin.chatimage.integration;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.kituin.ChatImageCode.ChatImageFrame;
 import io.github.kituin.ChatImageCode.IClientAdapter;
 import net.minecraft.client.Minecraft;
@@ -14,6 +15,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 import static io.github.kituin.chatimage.ChatImage.MOD_ID;
 import static io.github.kituin.chatimage.network.ChatImagePacket.loadFromServer;
@@ -29,6 +32,28 @@ public class ChatImageClientAdapter implements IClientAdapter {
     @Override
     public ChatImageFrame.TextureReader<ResourceLocation> loadTexture(InputStream image) throws IOException {
         NativeImage nativeImage = NativeImage.read(image);
+        if (RenderSystem.isOnRenderThread()) {
+            return registerTexture(nativeImage);
+        }
+
+        CompletableFuture<ChatImageFrame.TextureReader<ResourceLocation>> result = new CompletableFuture<>();
+        Minecraft.getInstance().execute(() -> {
+            try {
+                result.complete(registerTexture(nativeImage));
+            } catch (Throwable throwable) {
+                result.completeExceptionally(throwable);
+            }
+        });
+
+        try {
+            return result.join();
+        } catch (CompletionException exception) {
+            nativeImage.close();
+            throw new IOException("Failed to initialize dynamic image texture", exception.getCause());
+        }
+    }
+
+    private ChatImageFrame.TextureReader<ResourceLocation> registerTexture(NativeImage nativeImage) {
 // IF >= neoforge-1.21.4
 //        ResourceLocation id = #ResourceLocationfromNamespaceAndPath#(MOD_ID , "chatimage");
 //        Minecraft.getInstance().getTextureManager().register( id, new DynamicTexture(nativeImage));
